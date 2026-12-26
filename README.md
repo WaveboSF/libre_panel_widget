@@ -6,7 +6,9 @@ We extended the code of [**Libre Panel 1.0**](https://github.com/syntensa/libre-
 
 Keep CPU and GPU load, temperatures and network traffic in view while a game, a render or a large download runs. This unofficial add-on works without a USB display.
 
-**[Widget 0.40](https://github.com/WaveboSF/libre_panel_widget/releases/tag/v0.40)** · [Installation](INSTALL.md) · [Changes](CHANGELOG.md) · [Credits and licenses](CREDITS.md)
+**[Widget 0.50](https://github.com/WaveboSF/libre_panel_widget/releases/tag/v0.50)** · [Downloads](#downloads) · [Installation](INSTALL.md) · [Changes](CHANGELOG.md) · [Credits and licenses](CREDITS.md)
+
+**New in 0.50** · [Build your own layout](#build-your-own-layout) with up to 16 modules. Arrange a narrow strip along one edge of the desktop or tuck a clock and your favorite readings into a corner.
 
 ![Monitor with two temperature gauges, download and upload histories in Sapphire](docs/monitor.png)
 
@@ -14,15 +16,32 @@ Keep CPU and GPU load, temperatures and network traffic in view while a game, a 
 
 **Monitor** shows the last minute of CPU and GPU activity alongside separate download and upload charts. Read temperatures below the gauges and memory use in the header. Each graph scales independently.
 
-**Panorama** adds a clock, the local date and a Monday-first calendar. The current day is highlighted. Here it is with the Aurora theme.
+**Panorama** adds a clock, the local date and a Monday-first calendar. Press **K** or click the side button to move the calendar between the left and right sides. Here it is with the Aurora theme.
 
 ![Panorama with a clock, calendar and four live charts over an aurora](docs/panorama.png)
 
-**Compact** keeps the two loads, two temperatures and both transfer rates on one line. Click the arrow to expand it or press **M**.
+**Compact** keeps the two loads, two temperatures and both transfer rates on one line. Click the arrow to expand it or press **M** to switch between Compact and your last full layout, including Custom.
 
 ![Compact view in Gold Nebula](docs/compact.png)
 
-Screenshots use simulated readings. A dash in the widget means the sensor has no usable reading. Zero is a measured value.
+All screenshots use simulated sensor readings. A dash in the widget means the sensor has no usable reading. Zero is a measured value.
+
+## Build your own layout
+
+Press **E** or click the grid icon to open the editor. Start with a preset or choose 1–16 rows and 1–16 columns. The grid holds up to 16 distinct modules. Try a digital or analog clock alongside the calendar, uptime, system drive usage and live charts.
+
+![Layout editor with a grid preview and module choices](docs/editor.png)
+
+1. **Add a module.** Click a cell and choose a module below the grid. A dot marks a module already in use. Click its name to select it in the grid. A module can span one or two cells in each direction and still counts once.
+2. **Move, swap or insert.** Hold the left mouse button on a module, then hold the right button too and drag. Aim at an empty cell to move, the center of another module to swap or a shared edge to insert. Check the preview and release either button to place it. Press **Esc** or release outside the grid to cancel the move.
+3. **Choose a toolbar position.** Place it on either side or, for layouts at least four columns wide, along the top or bottom. **Auto** moves it to the left on narrow or tall grids.
+4. **Save your layout.** Press **Enter** to save as **Custom** or **Esc** to discard the draft. Empty cells stay blank after a restart.
+
+**Delete** removes the selected module. Shrinking the grid moves any excess modules back to the list. Use **Undo** or **Ctrl+Z** (**Command+Z** on Mac) to restore the previous arrangement.
+
+The four corner buttons arrange the current modules in a triangle of single cells. You can still move or resize them afterward.
+
+![Custom layout arranged in a corner of the desktop](docs/corner.png)
 
 ## Appearance
 
@@ -32,21 +51,25 @@ Click the theme name or press **T**. Choose from 16 glass themes adapted from **
 
 **Space photography** · Earth and Milky Way use NASA photographs from Artemis II. Red Nebula and Gold Nebula use two crops of a Spitzer image credited to NASA/JPL-Caltech/University of Wisconsin. See the [original photographs and credits](CREDITS.md#space-photography). NASA does not endorse this app.
 
-Drag a free area to move the widget. Drag the percentage left or right, or pull the lower-right corner to resize the entire widget. Click the percentage to reset to 100%. The **+** and **−** controls change the size by ten percentage points. Monitor and Panorama share one size (25–300%). Compact remembers its own size (50–300%).
+Drag a free area to move the widget. Drag the percentage left or right, or pull the lower-right corner to resize the entire widget. The **+** and **−** controls change the size by ten percentage points. Click the percentage or press **0** to reset to 100%. Monitor and Panorama share one size (25–300%). Compact, Custom and the editor each remember their own zoom.
 
-The half-circle changes background opacity and the pin keeps the panel above other windows where supported. The desktop controls window placement. German and English follow your system language.
+The widget adjusts new layouts to the current screen and desktop scaling. It restores the last valid window position when the screen is available. On native Wayland, the compositor controls placement.
+
+The half-circle changes background opacity and the pin keeps the panel above other windows where supported. German and English follow your system language.
 
 ## Downloads
 
+The minimum supported display resolution is **1920×1080 (Full HD)**. See [installation and verification](INSTALL.md) before opening a download.
+
 | Platform | Install for your account | Portable |
 | --- | --- | --- |
-| Linux x86-64 | [Setup](https://github.com/WaveboSF/libre_panel_widget/releases/download/v0.40/Libre-Panel-1.0-Widget-Version-0.40-Linux-Setup-amd64.run) | [tar.gz](https://github.com/WaveboSF/libre_panel_widget/releases/download/v0.40/Libre-Panel-1.0-Widget-Version-0.40-Linux-amd64.tar.gz) |
-| macOS 12+ · Apple silicon and Intel | [Setup](https://github.com/WaveboSF/libre_panel_widget/releases/download/v0.40/Libre-Panel-1.0-Widget-Version-0.40-macOS-universal-Setup.zip) | [App](https://github.com/WaveboSF/libre_panel_widget/releases/download/v0.40/Libre-Panel-1.0-Widget-Version-0.40-macOS-universal.zip) |
-| Windows 11 x64 | [Setup](https://github.com/WaveboSF/libre_panel_widget/releases/download/v0.40/Libre-Panel-1.0-Widget-Version-0.40-Windows-Setup-x64.exe) | [ZIP](https://github.com/WaveboSF/libre_panel_widget/releases/download/v0.40/Libre-Panel-1.0-Widget-Version-0.40-Windows-x64.zip) |
+| Linux x86-64 | [Setup](https://github.com/WaveboSF/libre_panel_widget/releases/download/v0.50/Libre-Panel-1.0-Widget-Version-0.50-Linux-Setup-amd64.run) | [tar.gz](https://github.com/WaveboSF/libre_panel_widget/releases/download/v0.50/Libre-Panel-1.0-Widget-Version-0.50-Linux-amd64.tar.gz) |
+| macOS 12+ · Apple silicon and Intel | [Setup](https://github.com/WaveboSF/libre_panel_widget/releases/download/v0.50/Libre-Panel-1.0-Widget-Version-0.50-macOS-universal-Setup.zip) | [App](https://github.com/WaveboSF/libre_panel_widget/releases/download/v0.50/Libre-Panel-1.0-Widget-Version-0.50-macOS-universal.zip) |
+| Windows 11 x64 | [Setup](https://github.com/WaveboSF/libre_panel_widget/releases/download/v0.50/Libre-Panel-1.0-Widget-Version-0.50-Windows-Setup-x64.exe) | [ZIP](https://github.com/WaveboSF/libre_panel_widget/releases/download/v0.50/Libre-Panel-1.0-Widget-Version-0.50-Windows-x64.zip) |
 
-[SHA-256 checksums](https://github.com/WaveboSF/libre_panel_widget/releases/download/v0.40/SHA256SUMS) · [Corresponding source for all six downloads](https://github.com/WaveboSF/libre_panel_widget/releases/download/v0.40/Libre-Panel-1.0-Widget-Version-0.40-source.tar.gz)
+[SHA-256 checksums](https://github.com/WaveboSF/libre_panel_widget/releases/download/v0.50/SHA256SUMS) · [Corresponding source for all six downloads](https://github.com/WaveboSF/libre_panel_widget/releases/download/v0.50/Libre-Panel-1.0-Widget-Version-0.50-source.tar.gz)
 
-This repository contains the Linux Rust edition. The separate source archive includes the widget source, platform readers, upstream modules and packaging scripts. Start with the archive’s top-level `README.md`. It explains how to build the updated Windows version and recover the exact sources for the unchanged Linux and macOS packages.
+This repository contains the Linux Rust edition. The separate source archive includes the widget source, platform readers, upstream modules and packaging scripts for all three platforms. Start with `rust/widget/README.md` in the archive.
 
 ## How readings work
 

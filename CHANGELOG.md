@@ -1,3 +1,12 @@
+# Widget 0.50 · 26 December 2026
+
+- Press **E** to [build a custom layout](README.md#build-your-own-layout) with up to 16 modules. New choices include system drive usage, uptime and an analog clock.
+- Move, swap and insert modules with a live preview. Resize individual modules, undo changes and leave cells empty. Four corner buttons arrange modules in a triangle.
+- Place the toolbar on either side, or at the top or bottom of a wide grid. Custom and the editor each remember their own zoom.
+- Press **K** to switch calendar sides in Panorama. **M** returns from Compact to the last full layout.
+- New layouts adapt to screen size and desktop scaling. The minimum supported display resolution is 1920×1080 (Full HD).
+- The widget saves the last valid position 300–700 ms after a move, depending on CPU load, and saves pending changes on close. It checks for a visible screen before restoring the window. Native Wayland leaves placement to the compositor.
+
 # Widget 0.40 · 26 December 2026
 
 First public release of the independent desktop add-on based on Libre Panel 1.0.0.

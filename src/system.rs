@@ -36,3 +36,12 @@ pub fn meminfo() -> IndexMap<String, f64> {
         })
         .collect()
 }
+
+/// How long the computer runs, in seconds.
+pub fn uptime() -> Option<f64> {
+    file("/proc/uptime")?
+        .split_whitespace()
+        .next()?
+        .parse()
+        .ok()
+}

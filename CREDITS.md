@@ -15,7 +15,9 @@ We extended the code of [**Libre Panel 1.0**](https://github.com/syntensa/libre-
 
 ## Desktop add-on
 
-The software was adapted on 26 December 2026. Changes include a desktop window with three views, local preferences, platform sensor integrations, a separate app icon, a theme gallery and per-user installers. The Linux edition in this repository was extracted from the cross-platform widget. Platform-specific readers and installers are included in the [complete source distribution](https://github.com/WaveboSF/libre_panel_widget/releases/download/v0.40/Libre-Panel-1.0-Widget-Version-0.40-source.tar.gz).
+The software was adapted on 26 December 2026. Changes include a desktop window with three built-in views, local preferences, platform sensor integrations, a separate app icon, a theme gallery and per-user installers. Widget 0.50 adds a [layout editor](README.md#build-your-own-layout), a Custom view and a movable toolbar.
+
+The Linux edition in this repository was extracted from the cross-platform widget. Platform-specific readers and installers are included in the [complete source distribution](https://github.com/WaveboSF/libre_panel_widget/releases/download/v0.50/Libre-Panel-1.0-Widget-Version-0.50-source.tar.gz).
 
 Names and trademarks belong to their respective owners.
 

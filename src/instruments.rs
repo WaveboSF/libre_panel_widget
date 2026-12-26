@@ -1,3 +1,5 @@
+mod editor;
+mod tiles;
 use crate::themes;
 use crate::{Action, GERMAN, Layout, Panel, Sample, TITLE, VERSION, tr};
 use chrono::{DateTime, Datelike, Local, NaiveDate};
@@ -41,8 +43,7 @@ fn number(value: Option<f64>) -> String {
     value.map_or_else(|| "—".into(), |v| format!("{v:.0}"))
 }
 
-fn drag_percent(layout: Layout, start: i32, delta: Vec2, corner: bool) -> i32 {
-    let size = layout.size();
+fn drag_percent(layout: Layout, size: Vec2, start: i32, delta: Vec2, corner: bool) -> i32 {
     // Project the corner motion onto the diagonal to preserve the aspect ratio.
     let fraction = if corner {
         delta.dot(size) / size.length_sq()
@@ -203,7 +204,7 @@ impl Canvas<'_> {
         let active = hit.hovered() || hit.dragged();
         let color = if active { self.accents[0] } else { SOFT };
         if corner {
-            let size = layout.size();
+            let size = panel.settings.design_size(layout);
             for d in [13., 19.] {
                 self.line(
                     &[(size.x - d, size.y - 6.), (size.x - 6., size.y - d)],
@@ -234,7 +235,13 @@ impl Canvas<'_> {
         }
         let delta = hit.total_drag_delta()?;
         let start = hit.ctx.data(|d| d.get_temp::<i32>(id))?;
-        let target = drag_percent(layout, start, delta, corner);
+        let target = drag_percent(
+            layout,
+            panel.settings.design_size(layout),
+            start,
+            delta,
+            corner,
+        );
         (target != zoom).then_some(Action::SetZoom(target))
     }
 
@@ -317,15 +324,18 @@ impl Canvas<'_> {
     }
 
     fn header(&self, panel: &Panel, sample: &Sample) -> Option<Action> {
+        let side = panel.layout() == Layout::Custom && panel.settings.board.toolbar().vertical();
+        let mid = crate::frame::RAIL_WIDTH / 2.;
+        let (cx, cy) = if side { (mid, 17.) } else { (40., 30.) };
         self.line(
             &[
-                (25., 30.),
-                (31., 30.),
-                (35., 21.),
-                (40., 40.),
-                (45., 26.),
-                (48., 30.),
-                (55., 30.),
+                (cx - 15., cy),
+                (cx - 9., cy),
+                (cx - 5., cy - 9.),
+                (cx, cy + 10.),
+                (cx + 5., cy - 4.),
+                (cx + 8., cy),
+                (cx + 15., cy),
             ],
             2.7,
             self.accents[0],
@@ -349,21 +359,41 @@ impl Canvas<'_> {
                 let ratio = 100. * self.scale / bounds.width();
                 let mut shape = egui::epaint::TextShape::new(Pos2::ZERO, galley, color);
                 shape.transform(egui::emath::TSTransform::from_scaling(ratio));
-                shape.pos = self.at(63., y) - shape.galley.mesh_bounds.left_center().to_vec2();
+                shape.pos = self.at(
+                    if side { mid - 50. } else { 63. },
+                    if side { y + 22. } else { y },
+                ) - shape.galley.mesh_bounds.left_center().to_vec2();
                 self.p.add(shape);
             }
         }
         let mut action = None;
+        let (tx, ty, rx, ry) = if side {
+            (mid, 92., mid, 122.)
+        } else {
+            (246.5, 29., 361., 23.)
+        };
         let theme_label = tr("Thema ändern (T)", "Change theme (T)");
         if self
-            .button(self.rect(177., 13., 139., 33.), theme_label, false)
+            .button(
+                if side {
+                    self.rect(mid - 50., ty - 16., 100., 33.)
+                } else {
+                    self.rect(tx - 69.5, ty - 16., 139., 33.)
+                },
+                theme_label,
+                false,
+            )
             .clicked()
         {
             action = Some(Action::Themes);
         }
-        let label = format!("{} · {}", tr("Thema", "Theme"), self.theme.name());
+        let label = if side {
+            self.theme.name().to_owned()
+        } else {
+            format!("{} · {}", tr("Thema", "Theme"), self.theme.name())
+        };
         self.text(
-            (246.5, 29.),
+            (tx, ty),
             MIDDLE,
             if label.chars().count() > 16 {
                 13.5
@@ -376,23 +406,44 @@ impl Canvas<'_> {
         if let Some((used, total)) = sample.ram_used.zip(sample.ram_total) {
             let ratio = (used / total).clamp(0., 1.) as f32;
             self.text(
-                (361., 23.),
+                (rx, ry),
                 MIDDLE,
                 13.,
                 SOFT,
                 format!("RAM  {:.0} %", ratio * 100.),
             );
-            self.fill(self.rect(330., 38., 62., 4.), 2., RULE);
-            self.fill(self.rect(330., 38., 62. * ratio, 4.), 2., self.accents[0]);
+            self.fill(self.rect(rx - 31., ry + 15., 62., 4.), 2., RULE);
+            self.fill(
+                self.rect(rx - 31., ry + 15., 62. * ratio, 4.),
+                2.,
+                self.accents[0],
+            );
         }
+        let extra = if panel.layout() == Layout::Custom {
+            ((panel.settings.board.width() + 32.) / panel.settings.toolbar_factor() - 1080.).max(0.)
+        } else {
+            0.
+        };
         for (i, layout) in Layout::ALL.iter().enumerate() {
-            let x = 447. + i as f32 * 95.;
+            let (x, y) = if side {
+                (mid, 166. + i as f32 * 38.)
+            } else {
+                (440. + i as f32 * 77. + extra * 0.5, 29.)
+            };
             let active = panel.settings.layout == *layout;
-            let response = self.button(self.rect(x - 45., 13., 90., 33.), layout.label(), active);
+            let response = self.button(
+                if side {
+                    self.rect(x - 50., y - 16., 100., 33.)
+                } else {
+                    self.rect(x - 37., y - 16., 74., 33.)
+                },
+                layout.label(),
+                active,
+            );
             self.text(
-                (x, 29.),
+                (x, y),
                 MIDDLE,
-                15.5,
+                14.,
                 if active { TEXT } else { SOFT },
                 layout.label(),
             );
@@ -400,9 +451,34 @@ impl Canvas<'_> {
                 action = Some(Action::Layout(*layout));
             }
         }
+        let edit_x = 732. + extra * 0.5;
+        if side {
+            if self
+                .button(
+                    self.rect(mid - 50., 302., 100., 33.),
+                    tr("Layout bearbeiten (E)", "Edit layout (E)"),
+                    false,
+                )
+                .clicked()
+            {
+                action = Some(Action::Edit);
+            }
+            self.grid_icon(mid - 30., 318., self.accents[0]);
+            self.text((mid + 11., 318.), MIDDLE, 15., TEXT, "Layout");
+        } else if self.edit_icon(edit_x) {
+            action = Some(Action::Edit);
+        }
         let pin = panel.settings.pinned;
         action = self
-            .zoom_control(panel, self.rect(791., 13., 66., 33.), false)
+            .zoom_control(
+                panel,
+                if side {
+                    self.rect(mid - 23., 341., 46., 33.)
+                } else {
+                    self.rect(791. + extra, 13., 66., 33.)
+                },
+                false,
+            )
             .or(action);
         let items = [
             (772., 32., tr("Verkleinern", "Zoom out"), Action::Zoom(-10)),
@@ -422,7 +498,24 @@ impl Canvas<'_> {
             (995., 32., tr("Über", "About"), Action::About),
             (1045., 32., tr("Schließen", "Close"), Action::Close),
         ];
-        for (x, w, tip, command) in items {
+        for (i, (x, w, tip, command)) in items.into_iter().enumerate() {
+            let (x, y) = if !side {
+                (x + extra, 30.)
+            } else if i < 2 {
+                (mid - 39. + i as f32 * 78., 358.)
+            } else {
+                (
+                    mid - 26. + (i % 2) as f32 * 52.,
+                    396. + ((i - 2) / 2) as f32 * 38.,
+                )
+            };
+            let w = if !side {
+                w
+            } else if i < 2 {
+                25.
+            } else {
+                46.
+            };
             let color = if (command == Action::Pin && pin)
                 || (command == Action::Opacity && panel.settings.opacity < 100)
             {
@@ -431,12 +524,11 @@ impl Canvas<'_> {
                 SOFT
             };
             if self
-                .button(self.rect(x - w / 2., 13., w, 33.), tip, false)
+                .button(self.rect(x - w / 2., y - 17., w, 33.), tip, false)
                 .clicked()
             {
                 action = Some(command);
             }
-            let y = 30.;
             let center = self.at(x, y);
             match command {
                 Action::Zoom(n) => {
@@ -483,7 +575,13 @@ impl Canvas<'_> {
                     self.line(&[(x - 5., y - 5.), (x + 5., y + 5.)], 1.8, color);
                     self.line(&[(x - 5., y + 5.), (x + 5., y - 5.)], 1.8, color);
                 }
-                Action::Layout(_) | Action::Themes | Action::Choose(_) | Action::SetZoom(_) => {
+                Action::Layout(_)
+                | Action::Themes
+                | Action::Choose(_)
+                | Action::SetZoom(_)
+                | Action::Edit
+                | Action::SwitchSide
+                | Action::SaveBoard => {
                     unreachable!()
                 }
             }
@@ -547,6 +645,29 @@ impl Canvas<'_> {
             self.p
                 .add(Shape::line(line, Stroke::new(1.9 * self.scale, color)));
         }
+    }
+
+    fn temperature_hint(&self, sample: &Sample, index: usize, rect: Rect) {
+        let text = if sample.temp[index].is_none() {
+            tr(
+                "Kein Temperatursensor verfügbar",
+                "Temperature sensor unavailable",
+            )
+        } else {
+            return;
+        };
+        self.ui
+            .interact(
+                rect,
+                self.ui.scope_id().with((
+                    "temp",
+                    index,
+                    rect.min.x.to_bits(),
+                    rect.min.y.to_bits(),
+                )),
+                Sense::hover(),
+            )
+            .on_hover_text(text);
     }
 
     fn gauge(&self, panel: &Panel, sample: &Sample, index: usize, x: f32) {
@@ -617,18 +738,7 @@ impl Canvas<'_> {
         } else {
             color
         };
-        if temp.is_none() {
-            self.ui
-                .interact(
-                    self.rect(x - 48., 213., 96., 38.),
-                    self.ui.scope_id().with(("temp", index)),
-                    Sense::hover(),
-                )
-                .on_hover_text(tr(
-                    "Kein Temperatursensor verfügbar",
-                    "Temperature sensor unavailable",
-                ));
-        }
+        self.temperature_hint(sample, index, self.rect(x - 48., 213., 96., 38.));
         let start = x - 38.;
         self.p
             .circle_filled(self.at(start, 237.), 3.8 * self.scale, ink);
@@ -676,12 +786,70 @@ impl Canvas<'_> {
         }
     }
 }
+fn month_name(now: DateTime<Local>) -> &'static str {
+    let months = if *GERMAN {
+        [
+            "Januar",
+            "Februar",
+            "März",
+            "April",
+            "Mai",
+            "Juni",
+            "Juli",
+            "August",
+            "September",
+            "Oktober",
+            "November",
+            "Dezember",
+        ]
+    } else {
+        [
+            "January",
+            "February",
+            "March",
+            "April",
+            "May",
+            "June",
+            "July",
+            "August",
+            "September",
+            "October",
+            "November",
+            "December",
+        ]
+    };
+    months[now.month0() as usize]
+}
+fn weekdays() -> [&'static str; 7] {
+    let weekdays = if *GERMAN {
+        [
+            "Montag",
+            "Dienstag",
+            "Mittwoch",
+            "Donnerstag",
+            "Freitag",
+            "Samstag",
+            "Sonntag",
+        ]
+    } else {
+        [
+            "Monday",
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday",
+            "Saturday",
+            "Sunday",
+        ]
+    };
+    weekdays
+}
 fn month_start(date: NaiveDate) -> i32 {
     date.with_day(1).unwrap().weekday().num_days_from_monday() as i32
 }
 
 impl Canvas<'_> {
-    fn calendar(&self, panel: &Panel, now: DateTime<Local>) {
+    fn calendar(&self, panel: &Panel, now: DateTime<Local>) -> Option<Action> {
         let photo = self.rect(0., 0., 328., 360.);
         self.wallpaper(panel, photo, 1.);
         self.fill(photo, 17., Color::from_black_alpha(32));
@@ -690,60 +858,9 @@ impl Canvas<'_> {
             12.,
             Color::from_rgba_unmultiplied(5, 14, 30, 202),
         );
-        let months = if *GERMAN {
-            [
-                "Januar",
-                "Februar",
-                "März",
-                "April",
-                "Mai",
-                "Juni",
-                "Juli",
-                "August",
-                "September",
-                "Oktober",
-                "November",
-                "Dezember",
-            ]
-        } else {
-            [
-                "January",
-                "February",
-                "March",
-                "April",
-                "May",
-                "June",
-                "July",
-                "August",
-                "September",
-                "October",
-                "November",
-                "December",
-            ]
-        };
-        let weekdays = if *GERMAN {
-            [
-                "Montag",
-                "Dienstag",
-                "Mittwoch",
-                "Donnerstag",
-                "Freitag",
-                "Samstag",
-                "Sonntag",
-            ]
-        } else {
-            [
-                "Monday",
-                "Tuesday",
-                "Wednesday",
-                "Thursday",
-                "Friday",
-                "Saturday",
-                "Sunday",
-            ]
-        };
+        let weekdays = weekdays();
         let day = weekdays[now.weekday().num_days_from_monday() as usize];
-        let month = months[now.month0() as usize];
+        let month = month_name(now);
         let date = if *GERMAN {
             format!("{day}, {}. {month} {}", now.day(), now.year())
         } else {
@@ -751,6 +868,31 @@ impl Canvas<'_> {
         };
         self.text((164., 48.), MIDDLE, 64., TEXT, now.format("%H:%M"));
         self.text((164., 92.), MIDDLE, 18., TEXT, date);
+        let caption = if panel.settings.calendar_right {
+            tr("Kalender links", "Calendar left")
+        } else {
+            tr("Kalender rechts", "Calendar right")
+        };
+        let swap = self.button(
+            self.rect(80., 118., 168., 34.),
+            tr("Kalenderseite wechseln (K)", "Switch calendar side (K)"),
+            false,
+        );
+        self.text((164., 135.), MIDDLE, 15., TEXT, caption);
+        let side = if panel.settings.calendar_right {
+            -1.
+        } else {
+            1.
+        };
+        self.line(
+            &[
+                (164. + side * 60., 130.),
+                (164. + side * 65., 135.),
+                (164. + side * 60., 140.),
+            ],
+            2.,
+            self.accents[0],
+        );
         let offset = month_start(now.date_naive());
         for (i, d) in weekdays.iter().enumerate() {
             let col = 41. + 41. * i as f32;
@@ -781,6 +923,7 @@ impl Canvas<'_> {
                 );
             }
         }
+        swap.clicked().then_some(Action::SwitchSide)
     }
 
     fn compact(&self, panel: &Panel, sample: &Sample) -> Option<Action> {
@@ -804,13 +947,14 @@ impl Canvas<'_> {
                     TEXT,
                     format!("{} %", number(sample.load[i])),
                 );
-                self.text(
+                let temperature_rect = self.text(
                     (x + 146., 51.),
                     RIGHT,
                     22.,
                     SOFT,
                     format!("{} °C", number(sample.temp[i])),
                 );
+                self.temperature_hint(sample, i, temperature_rect);
             } else {
                 let (v, unit) = rate(sample.network[i - 2]);
                 self.text((x, 50.), LEFT, 27., TEXT, format!("{v} {unit}"));
@@ -829,7 +973,7 @@ impl Canvas<'_> {
         let zoom = self.zoom_control(panel, self.rect(732., 19., 76., 42.), false);
         expand
             .clicked()
-            .then_some(Action::Layout(Layout::Monitor))
+            .then_some(Action::Layout(panel.settings.expanded))
             .or(zoom)
     }
 
@@ -965,14 +1109,19 @@ impl Canvas<'_> {
     }
 }
 
-pub fn draw(ui: &mut Ui, panel: &Panel, now: DateTime<Local>) -> Option<Action> {
+pub fn draw(ui: &mut Ui, panel: &mut Panel, now: DateTime<Local>) -> Option<Action> {
     let area = ui.max_rect();
-    let size = panel.layout().size();
+    let size = panel.settings.design_size(panel.layout());
     let scale = (area.width() / size.x).min(area.height() / size.y);
     if scale <= 0. {
         return None;
     }
-    let drag = ui.interact(area, ui.scope_id().with("drag"), Sense::drag());
+    let drag_region = if panel.editor.is_some() {
+        Rect::from_min_size(area.min, vec2(area.width(), 56. * scale))
+    } else {
+        area
+    };
+    let drag = ui.interact(drag_region, ui.scope_id().with("drag"), Sense::drag());
     if drag.drag_started() {
         ui.ctx().send_viewport_cmd(ViewportCommand::StartDrag);
     }
@@ -1006,17 +1155,34 @@ pub fn draw(ui: &mut Ui, panel: &Panel, now: DateTime<Local>) -> Option<Action> 
     }
     let empty = Sample::default();
     let sample = panel.samples.back().unwrap_or(&empty);
+    if let Some(mut draft) = panel.editor.take() {
+        let edit = c.edit_view(panel, sample, now, &mut draft);
+        panel.editor = Some(draft);
+        return edit.or(resize);
+    }
     if panel.about {
         return c.about(panel).or(resize);
+    }
+    if panel.layout() == Layout::Custom {
+        return c.custom(panel, sample, now).or(resize);
     }
     if panel.layout() == Layout::Compact {
         return c.compact(panel, sample).or(resize);
     }
+    let mut swap = None;
     if panel.layout() == Layout::Panorama {
-        c.calendar(panel, now);
-        c.origin.x += 330. * scale;
+        if panel.settings.calendar_right {
+            c.origin.x += 1082. * scale;
+        }
+        swap = c.calendar(panel, now);
+        c.origin.x = frame.left()
+            + if panel.settings.calendar_right {
+                0.
+            } else {
+                330. * scale
+            };
     }
-    let choice = c.header(panel, sample);
+    let choice = c.header(panel, sample).or(swap);
     for (x, y, w, h) in [
         (16., 62., 257., 284.),
         (282., 62., 257., 284.),
@@ -1042,15 +1208,15 @@ mod tests {
     #[test]
     fn proportional_drag_at_any_starting_size() {
         for layout in Layout::ALL {
-            let size = layout.size();
-            assert_eq!(drag_percent(layout, 125, size * 0.1, true), 135);
-            assert_eq!(drag_percent(layout, 295, size, true), 300);
+            let size = layout.size(&crate::frame::Board::default());
+            assert_eq!(drag_percent(layout, size, 125, size * 0.1, true), 135);
+            assert_eq!(drag_percent(layout, size, 295, size, true), 300);
             assert_eq!(
-                drag_percent(layout, 100, -size, false),
+                drag_percent(layout, size, 100, -size, false),
                 layout.limit_zoom(0)
             );
             assert_eq!(
-                drag_percent(layout, 90, vec2(-size.x * 0.2, 30.), false),
+                drag_percent(layout, size, 90, vec2(-size.x * 0.2, 30.), false),
                 70
             );
         }

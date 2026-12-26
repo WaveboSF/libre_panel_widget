@@ -14,12 +14,17 @@ pub struct Sample {
     pub ram_used: Option<f64>,
     pub ram_total: Option<f64>,
     pub network: [Option<f64>; 2],
+    pub uptime_secs: Option<u64>,
+    /// Used and total capacity of the system volume, in GiB.
+    pub disk_gib: Option<(f64, f64)>,
 }
 
 pub struct Sampler {
     platform: Platform,
     network: Option<Networks>,
     last: Instant,
+    disk_gib: Option<(f64, f64)>,
+    next_disk_read: Instant,
 }
 
 impl Sampler {
@@ -28,11 +33,18 @@ impl Sampler {
             platform: Platform::new(),
             network: Networks::new_with_refreshed_list().ok(),
             last: Instant::now(),
+            disk_gib: None,
+            next_disk_read: Instant::now(),
         }
     }
 
     pub fn read(&mut self) -> Sample {
         let mut sample = self.platform.read();
+        if Instant::now() >= self.next_disk_read {
+            self.disk_gib = system_disk_gib();
+            self.next_disk_read = Instant::now() + Duration::from_secs(15);
+        }
+        sample.disk_gib = self.disk_gib;
         if let Some(network) = &mut self.network {
             network.refresh(true);
             let now = Instant::now();
@@ -54,6 +66,33 @@ impl Sampler {
 }
 
 const GIB: f64 = 1_073_741_824.0;
+
+fn usage_gib(total: f64, free: f64) -> Option<(f64, f64)> {
+    (total > 0.0 && total.is_finite() && (0.0..=total).contains(&free))
+        .then(|| ((total - free) / GIB, total / GIB))
+}
+
+// Query only the system root. Enumerating mounted volumes can touch network shares.
+fn system_disk_gib() -> Option<(f64, f64)> {
+    let mut stat = std::mem::MaybeUninit::zeroed();
+    // SAFETY: The literal is NUL-terminated. statvfs initializes the output on success.
+    let stat = unsafe {
+        if libc::statvfs(c"/".as_ptr(), stat.as_mut_ptr()) != 0 {
+            return None;
+        }
+        stat.assume_init()
+    };
+    let block = stat.f_frsize as f64;
+    usage_gib(stat.f_blocks as f64 * block, stat.f_bfree as f64 * block)
+}
+
+#[test]
+fn disk_usage_requires_consistent_capacity() {
+    assert_eq!(usage_gib(8.0 * GIB, 2.5 * GIB), Some((5.5, 8.0)));
+    assert_eq!(usage_gib(GIB, 0.0), Some((1.0, 1.0)));
+    assert_eq!(usage_gib(0.0, 0.0), None);
+    assert_eq!(usage_gib(GIB, 2.0 * GIB), None);
+}
 
 struct Platform {
     cpu: Option<(f64, f64)>,
@@ -78,6 +117,7 @@ impl Platform {
         let chips = self.chips.read();
         let value = |key: &str| chips.get(key)?.value.to_f64().filter(|x| x.is_finite());
         let temperature = |key: &str| celsius(value(key)?, &chips.get(key)?.unit);
+        let cpu_temp = temperature("cpu.temp");
         let gpu_load = value("gpu.load").map(|v| v.clamp(0., 100.));
         let gpu_temp = temperature("gpu.temp");
         let cpu = system::cpu_times();
@@ -92,7 +132,10 @@ impl Platform {
         let total = mem.get("MemTotal").copied().filter(|n| *n > 0.0);
         Sample {
             load: [load, gpu_load],
-            temp: [temperature("cpu.temp"), gpu_temp],
+            uptime_secs: system::uptime()
+                .filter(|s| s.is_finite() && *s >= 0.0)
+                .map(|s| s as u64),
+            temp: [cpu_temp, gpu_temp],
             ram_used: total
                 .zip(mem.get("MemAvailable"))
                 .map(|(t, free)| (t - free) / GIB),
