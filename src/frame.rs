@@ -10,6 +10,7 @@ pub const CELL_Y: f32 = 148.;
 pub const GAP_X: f32 = 10.;
 pub const GAP_Y: f32 = 12.;
 pub type Cell = (u8, u8);
+const GAUGE_SPAN: Cell = (1, 2);
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Module {
@@ -107,6 +108,25 @@ impl Tile {
             span: (w, h),
         }
     }
+    pub fn gauge(module: Module, pos: Cell) -> Self {
+        Self {
+            module,
+            pos,
+            span: GAUGE_SPAN,
+        }
+    }
+
+    pub fn is_gauge(self) -> bool {
+        self.span == GAUGE_SPAN && matches!(self.module, Module::Cpu | Module::Gpu)
+    }
+
+    pub fn label(self) -> &'static str {
+        match (self.module, self.span) {
+            (Module::Cpu, GAUGE_SPAN) => tr("CPU rund", "CPU gauge"),
+            (Module::Gpu, GAUGE_SPAN) => tr("GPU rund", "GPU gauge"),
+            _ => self.module.label(),
+        }
+    }
     pub fn contains(self, (x, y): Cell) -> bool {
         let ((a, b), (w, h)) = (self.pos, self.span);
         (a..a + w).contains(&x) && (b..b + h).contains(&y)
@@ -176,8 +196,8 @@ impl Board {
                 cols: 4,
                 rows: 2,
                 tiles: vec![
-                    t(Cpu, 0, 0, 1, 2),
-                    t(Gpu, 1, 0, 1, 2),
+                    Tile::gauge(Cpu, (0, 0)),
+                    Tile::gauge(Gpu, (1, 0)),
                     t(Memory, 2, 0, 1, 1),
                     t(Storage, 3, 0, 1, 1),
                     t(Download, 2, 1, 1, 1),
@@ -591,8 +611,49 @@ impl Editor {
             self.change(board, Some(t.pos));
         }
     }
+    /// Round instruments are shortcuts for the existing CPU/GPU tiles. Keep
+    /// the other modules in place, even when adding both gauges in succession.
+    pub fn pick_gauge(&mut self, module: Module) {
+        let index = self.draft.tiles.iter().position(|t| t.module == module);
+        if !matches!(module, Module::Cpu | Module::Gpu)
+            || (index.is_none() && self.draft.tiles.len() >= MAX_MODULES)
+        {
+            return;
+        }
+        let mut next = self.draft.clone();
+        let preferred = index
+            .map(|i| next.tiles.remove(i).pos)
+            .or(self.selected)
+            .unwrap_or_default();
+        let gauge = Tile::gauge(module, preferred);
+        next.rows = next.rows.max(GAUGE_SPAN.1);
+        // Prefer a free vertical pair. A full grid grows to the right, or
+        // down when already at the column limit. Undo restores the whole edit.
+        let placed = loop {
+            if let Some(tile) = next.space(gauge) {
+                break tile;
+            }
+            if next.cols < MAX_AXIS {
+                next.cols += 1;
+            } else if next.rows < MAX_AXIS {
+                next.rows += 1;
+            } else {
+                return;
+            }
+        };
+        next.tiles.insert(index.unwrap_or(next.tiles.len()), placed);
+        self.change(next, Some(placed.pos));
+    }
+
     pub fn pick(&mut self, m: Module) {
         if let Some(t) = self.draft.find(m) {
+            if t.is_gauge() {
+                // The regular button is labelled "CPU 1×1" or "GPU 1×1" here.
+                if let Some(board) = self.draft.place(t, t.pos, (1, 1)) {
+                    self.change(board, Some(t.pos));
+                }
+                return;
+            }
             self.selected = Some(t.pos);
             self.removed = 0;
             return;
@@ -620,6 +681,136 @@ impl Editor {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn round_shortcuts_keep_the_full_network_layout_and_undo_each_addition() {
+        let network = Board::preset(3);
+        let mut editor = Editor::new(&network);
+        editor.selected = Some((0, 0));
+        editor.pick_gauge(Module::Cpu);
+        let first = editor.draft.clone();
+        editor.pick_gauge(Module::Gpu);
+        let both = &editor.draft;
+        assert_eq!((both.cols, both.rows, both.tiles.len()), (6, 2, 8));
+        assert!(network.tiles.iter().all(|t| both.tiles.contains(t)));
+        for (x, module) in [(4, Module::Cpu), (5, Module::Gpu)] {
+            let tile = both.find(module).unwrap();
+            assert!(tile.is_gauge());
+            assert_eq!(tile.pos, (x, 0));
+            assert_eq!(both.at((x, 1)), Some(tile));
+        }
+        assert_eq!(Board::from_json(&both.to_json()).as_ref(), Some(both));
+        editor.undo();
+        assert_eq!(editor.draft, first);
+        editor.undo();
+        assert_eq!(editor.draft, network);
+    }
+
+    #[test]
+    fn round_shortcut_converts_an_existing_tile_once_and_keeps_its_identity() {
+        let strip = Board::preset(1);
+        let mut editor = Editor::new(&strip);
+        editor.selected = Some((2, 0));
+        editor.pick_gauge(Module::Gpu);
+        assert_eq!(editor.draft.rows, 2);
+        assert_eq!(editor.draft.tiles.len(), strip.tiles.len());
+        assert_eq!(editor.current(), Some(Tile::new(Module::Gpu, 1, 0, 1, 2)));
+        assert_eq!(
+            editor.current().unwrap().label(),
+            tr("GPU rund", "GPU gauge")
+        );
+        editor.pick_gauge(Module::Gpu);
+        assert_eq!(editor.undo.len(), 1);
+        editor.undo();
+        assert_eq!(editor.draft, strip);
+    }
+
+    #[test]
+    fn round_shortcut_uses_selected_gap_and_respects_both_limits() {
+        let mut editor = Editor::new(&Board::preset(3).resized(8, 3));
+        editor.selected = Some((7, 2));
+        editor.pick_gauge(Module::Cpu);
+        assert_eq!(editor.selected, Some((7, 1)));
+        assert_eq!((editor.draft.cols, editor.draft.rows), (8, 3));
+        assert!(editor.draft.at((4, 0)).is_none());
+
+        let mut full = Board::preset(1).resized(MAX_AXIS, 1);
+        full.tiles = Module::ALL
+            .into_iter()
+            .enumerate()
+            .map(|(i, m)| Tile::new(m, i as u8, 0, 1, 1))
+            .collect();
+        let mut editor = Editor::new(&full);
+        editor.pick_gauge(Module::Cpu);
+        editor.pick_gauge(Module::Gpu);
+        assert_eq!(editor.draft.tiles.len(), MAX_MODULES);
+        assert_eq!((editor.draft.cols, editor.draft.rows), (MAX_AXIS, 2));
+        assert_eq!(
+            Board::from_json(&editor.draft.to_json()),
+            Some(editor.draft)
+        );
+    }
+
+    #[test]
+    fn regular_button_returns_to_small_chart_in_place_and_undo_restores_gauge() {
+        let system = Board::preset(0);
+        let mut editor = Editor::new(&system);
+        editor.pick(Module::Gpu);
+        assert_eq!(editor.current(), Some(Tile::new(Module::Gpu, 1, 0, 1, 1)));
+        assert!(editor.draft.at((1, 1)).is_none());
+        assert!(editor.draft.at((0, 0)).unwrap().is_gauge());
+        editor.undo();
+        assert_eq!(editor.draft, system);
+    }
+
+    #[test]
+    fn full_width_grid_makes_room_below_without_losing_any_tile() {
+        let full = Board {
+            edge: Edge::Top,
+            cols: 16,
+            rows: 2,
+            tiles: Module::ALL
+                .into_iter()
+                .enumerate()
+                .map(|(i, m)| Tile::new(m, (i % 8 * 2) as u8, (i / 8) as u8, 2, 1))
+                .collect(),
+        };
+        let mut editor = Editor::new(&full);
+        editor.pick_gauge(Module::Cpu);
+        assert_eq!((editor.draft.cols, editor.draft.rows), (16, 4));
+        assert!(
+            full.tiles[1..]
+                .iter()
+                .all(|t| editor.draft.tiles.contains(t))
+        );
+        assert_eq!(editor.current(), Some(Tile::gauge(Module::Cpu, (0, 2))));
+        editor.undo();
+        assert_eq!(editor.draft, full);
+    }
+
+    #[test]
+    fn gauges_fit_every_grid_without_moving_another_module() {
+        for cols in 1..=MAX_AXIS {
+            for rows in 1..=MAX_AXIS {
+                let original = Board::preset(3).resized(cols, rows);
+                let mut editor = Editor::new(&original);
+                for module in [Module::Cpu, Module::Gpu] {
+                    editor.pick_gauge(module);
+                    assert!(editor.current().is_some_and(Tile::is_gauge));
+                    assert!(
+                        original
+                            .tiles
+                            .iter()
+                            .all(|t| editor.draft.tiles.contains(t))
+                    );
+                    assert_eq!(
+                        Board::from_json(&editor.draft.to_json()).as_ref(),
+                        Some(&editor.draft)
+                    );
+                }
+            }
+        }
+    }
+
     #[test]
     fn click_then_drag_keeps_the_grabbed_cell_and_draft() {
         let board = Board::preset(0);

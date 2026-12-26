@@ -670,30 +670,32 @@ impl Canvas<'_> {
             .on_hover_text(text);
     }
 
-    fn gauge(&self, panel: &Panel, sample: &Sample, index: usize, x: f32) {
+    // Both the full instrument and its live picker preview use the same sweep.
+    fn gauge_ring(&self, center: Pos2, radius: f32, index: usize, value: Option<f64>) {
+        let scale = self.scale * (radius / 82.);
         let color = self.accents[index];
-        let value = sample.load[index];
-        let center = self.at(x, 177.);
+        let miniature = radius < 30.;
+        let segments = if miniature { 36. } else { 120. };
         let at = |fraction: f32, radius: f32| {
-            center + Vec2::angled((132. + 276. * fraction).to_radians()) * (radius * self.scale)
+            center + Vec2::angled((132. + 276. * fraction).to_radians()) * (radius * scale)
         };
         let arc = |fraction: f32, radius: f32, width: f32, shade: Color| {
-            let n = (120. * fraction).ceil().max(2.) as u32;
+            let n = (segments * fraction).ceil().max(2.) as u32;
             let points = (0..=n)
                 .map(|i| at(fraction * i as f32 / n as f32, radius))
                 .collect();
             self.p
-                .add(Shape::line(points, Stroke::new(width * self.scale, shade)));
+                .add(Shape::line(points, Stroke::new(width * scale, shade)));
         };
         for radius in (4..=23).rev() {
             self.p.circle_filled(
                 center,
-                radius as f32 * 4. * self.scale,
+                radius as f32 * 4. * scale,
                 color.gamma_multiply(0.006),
             );
         }
         let fraction = value.unwrap_or(0.).clamp(0., 100.) as f32 / 100.;
-        for tick in 0..=60 {
+        for tick in (0..=60).step_by(if miniature { 5 } else { 1 }) {
             let f = tick as f32 / 60.;
             let major = tick % 5 == 0;
             let ink = if f <= fraction && value.is_some() {
@@ -705,7 +707,7 @@ impl Canvas<'_> {
             };
             self.p.line_segment(
                 [at(f, 94.), at(f, if major { 102. } else { 98. })],
-                Stroke::new(self.scale * if major { 1.8 } else { 1. }, ink),
+                Stroke::new(scale * if major { 1.8 } else { 1. }, ink),
             );
         }
         arc(1., 82., 11., Color::from_rgb(32, 47, 66));
@@ -714,11 +716,17 @@ impl Canvas<'_> {
             for (width, alpha) in [(25., 0.04), (18., 0.12), (14., 0.2), (10., 1.)] {
                 arc(fraction, 82., width, color.gamma_multiply(alpha));
             }
-            self.p.circle_filled(at(0., 82.), 5. * self.scale, color);
+            self.p.circle_filled(at(0., 82.), 5. * scale, color);
             let end = at(fraction, 82.);
-            self.p.circle_filled(end, 6. * self.scale, color);
-            self.p.circle_filled(end, 3. * self.scale, TEXT);
+            self.p.circle_filled(end, 6. * scale, color);
+            self.p.circle_filled(end, 3. * scale, TEXT);
         }
+    }
+
+    fn gauge(&self, panel: &Panel, sample: &Sample, index: usize, x: f32) {
+        let color = self.accents[index];
+        let value = sample.load[index];
+        self.gauge_ring(self.at(x, 177.), 82., index, value);
         self.text((x, 140.), MIDDLE, 20., color, ["CPU", "GPU"][index]);
         let reading = number(value);
         let offset = if value.is_some() { 11. } else { 0. };

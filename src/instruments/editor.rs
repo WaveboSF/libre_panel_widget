@@ -78,9 +78,37 @@ impl Canvas<'_> {
         enabled: bool,
     ) -> bool {
         let r = self.rect(x, y - 16., w, 32.);
+        let hit = self.control_frame((id, x.to_bits(), y.to_bits()), r, selected, enabled);
+        self.text(
+            (x + w / 2., y - 0.8),
+            MIDDLE,
+            if w < 36. { 21. } else { 15. },
+            Self::control_ink(enabled, selected || hit.hovered()),
+            label,
+        );
+        enabled && hit.clicked()
+    }
+
+    fn control_ink(enabled: bool, active: bool) -> Color {
+        if !enabled {
+            SOFT.gamma_multiply(0.36)
+        } else if active {
+            TEXT
+        } else {
+            SOFT
+        }
+    }
+
+    fn control_frame(
+        &self,
+        id: impl egui::AsIdSalt,
+        r: Rect,
+        selected: bool,
+        enabled: bool,
+    ) -> egui::Response {
         let hit = self.ui.interact(
             r,
-            self.ui.scope_id().with((id, x.to_bits(), y.to_bits())),
+            self.ui.scope_id().with(id),
             if enabled {
                 Sense::click()
             } else {
@@ -109,24 +137,11 @@ impl Canvas<'_> {
             ),
             StrokeKind::Inside,
         );
-        let color = if !enabled {
-            SOFT.gamma_multiply(0.36)
-        } else if selected || hovered {
-            TEXT
+        if enabled {
+            hit.on_hover_cursor(egui::CursorIcon::PointingHand)
         } else {
-            SOFT
-        };
-        self.text(
-            (x + w / 2., y - 0.8),
-            MIDDLE,
-            if w < 36. { 21. } else { 15. },
-            color,
-            label,
-        );
-        enabled
-            && hit
-                .on_hover_cursor(egui::CursorIcon::PointingHand)
-                .clicked()
+            hit
+        }
     }
 
     pub(super) fn custom(
@@ -222,23 +237,23 @@ impl Canvas<'_> {
                 let name = if t.module == Module::Temperatures {
                     "Temp."
                 } else {
-                    t.module.label()
+                    t.label()
                 };
-                tile.text(
+                tile.tile_caption(
                     (r.width() / self.scale / 2., r.height() / self.scale / 2.),
-                    MIDDLE,
+                    r.width() / self.scale - 5.,
                     if b.cols > 13 || b.rows > 12 {
                         11.5
                     } else {
                         14.
                     },
                     TEXT,
-                    name,
+                    name.to_owned(),
                 );
                 continue;
             }
             tile.tile(
-                t.module,
+                t,
                 panel,
                 sample,
                 now,
@@ -379,7 +394,7 @@ impl Canvas<'_> {
     fn edit_controls(&self, e: &mut Editor) {
         let current = e.current();
         let title = if let Some(tile) = current {
-            tile.module.label()
+            tile.label()
         } else if e.selected.is_some() {
             tr("Leeres Feld", "Empty cell")
         } else {
@@ -452,24 +467,111 @@ impl Canvas<'_> {
             format!("{count} / {MAX_MODULES} {}", tr("Module", "modules")),
         );
         self.line(&[(18., 450.), (1061., 450.)], 1., RULE);
+    }
+
+    fn module_picker(
+        &self,
+        e: &mut Editor,
+        panel: &Panel,
+        sample: &Sample,
+        now: DateTime<Local>,
+    ) -> Option<&'static str> {
+        // Two full-height live previews, then the original two rows of modules.
+        let step = (1046. + 6.) / 10.;
+        let width = step - 6.;
+        let mut hint = None;
+        for (index, module) in [Module::Cpu, Module::Gpu].into_iter().enumerate() {
+            let x = 17. + step * index as f32;
+            let mid = x + width / 2.;
+            let tile = Tile::gauge(module, (0, 0));
+            let placed = e.draft.find(module).is_some_and(Tile::is_gauge);
+            let selected = placed && e.current().is_some_and(|t| t.module == module);
+            let hit = self.control_frame(
+                ("gauge", index),
+                self.rect(x, 466., width, 73.),
+                selected,
+                true,
+            );
+            let value = sample.load[index];
+            self.gauge_ring(self.at(mid, 492.), 17.5, index, value);
+            let text = value.map_or_else(|| "—".to_owned(), |v| format!("{v:.0}%"));
+            self.tile_caption((mid, 492.), 28., 12.5, TEXT, text);
+            self.text((mid, 523.), MIDDLE, 15.5, TEXT, tile.label());
+            if placed {
+                self.p.circle_filled(
+                    self.at(x + 10., 477.),
+                    3.4 * self.scale,
+                    self.accents[index],
+                );
+            } else {
+                self.text((x + 10., 476.), MIDDLE, 17., SOFT, "+");
+            }
+            if hit.clicked() {
+                e.pick_gauge(module);
+            }
+            if hit.hovered() {
+                hint = Some(tr(
+                    "Rundanzeige 1×2   ·   Das Raster wächst bei Bedarf. Andere Module bleiben an ihrem Platz.",
+                    "Gauge 1×2   ·   The grid expands as needed. Other modules stay in place.",
+                ));
+            }
+            hit.on_hover_ui(|ui| {
+                let scale = self.scale * 0.65;
+                let size = vec2(CELL_X - GAP_X, 2. * CELL_Y - GAP_Y);
+                let (r, _) = ui.allocate_exact_size(size * scale, Sense::hover());
+                let preview = Canvas {
+                    ui,
+                    origin: r.min,
+                    p: ui.painter().with_clip_rect(r),
+                    scale,
+                    ..*self
+                };
+                preview.fill(r, 10., INK);
+                preview.tile(tile, panel, sample, now, size.x, size.y);
+            });
+        }
+
         let no_space = e.draft.empty().is_none() && e.selected.is_none();
         for (i, m) in Module::ALL.into_iter().enumerate() {
-            let x = 17. + 131.5 * (i % 8) as f32;
+            let x = 17. + step * (2 + i % 8) as f32;
             let y = 482. + 41. * (i / 8) as f32;
-            let placed = e.draft.find(m).is_some();
-            let selected = e.current().is_some_and(|t| t.module == m);
-            if self.control(
-                "module",
-                x,
-                y,
-                125.,
-                m.label(),
+            let placed = e.draft.find(m);
+            let to_chart = placed.is_some_and(Tile::is_gauge);
+            let selected = e.current().is_some_and(|t| t.module == m && !t.is_gauge());
+            let enabled = placed.is_some() || !no_space;
+            let hit = self.control_frame(
+                ("module", i),
+                self.rect(x, y - 16., width, 32.),
                 selected,
-                placed || !no_space,
-            ) {
+                enabled,
+            );
+            if enabled && hit.clicked() {
                 e.pick(m);
             }
-            if placed {
+            if to_chart {
+                self.text(
+                    (x + width / 2., y - 0.8),
+                    MIDDLE,
+                    15.,
+                    Self::control_ink(true, hit.hovered()),
+                    format!("{} 1×1", m.label()),
+                );
+                if hit.hovered() {
+                    hint = Some(tr(
+                        "Zurück zur kompakten Anzeige mit Verlauf. Das zweite Feld wird frei.",
+                        "Switch back to the compact chart and free the second cell.",
+                    ));
+                }
+                continue;
+            }
+            self.tile_caption(
+                (x + width / 2. + 5.5, y - 0.8),
+                width - 25.,
+                15.,
+                Self::control_ink(enabled, selected || hit.hovered()),
+                m.label().to_owned(),
+            );
+            if placed.is_some() {
                 self.p
                     .circle_filled(self.at(x + 10., y), 3.4 * self.scale, self.accents[0]);
             } else {
@@ -482,6 +584,7 @@ impl Canvas<'_> {
                 );
             }
         }
+        hint
     }
 
     fn pointer_cell(&self, b: &Board, p: Pos2) -> Option<(Cell, Vec2)> {
@@ -680,7 +783,7 @@ impl Canvas<'_> {
                 self.p.text(
                     badge.center(),
                     MIDDLE,
-                    source.module.label(),
+                    source.label(),
                     FontId::proportional(17. * self.scale),
                     if candidate.is_some() {
                         highlight
@@ -729,9 +832,10 @@ impl Canvas<'_> {
         e: &mut Editor,
     ) -> Option<Action> {
         if !self.ui.input(|i| e.handling_pointer(i)) {
+            // Use the modifiers recorded with Z even if Ctrl/Cmd was already released.
             if self
                 .ui
-                .input(|i| i.modifiers.command && i.key_pressed(egui::Key::Z))
+                .input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::Z))
             {
                 e.undo()
             }
@@ -819,10 +923,11 @@ impl Canvas<'_> {
                     Color::from_black_alpha(85),
                     true,
                 );
-                detail.tile(t.module, panel, sample, now, w, h);
+                detail.tile(t, panel, sample, now, w, h);
             }
         }
         self.edit_controls(e);
+        let hint = hint.or(self.module_picker(e, panel, sample, now));
         self.line(&[(18., 552.), (1061., 552.)], 1., RULE);
         self.text(
             (21., 573.),

@@ -1,7 +1,9 @@
 # Widget 0.50 · 26 December 2026
 
-**Updated download** · The editor now uses the left mouse button alone to select and drag modules. If you have the first 0.50 build, [download the updated package](README.md#downloads) and its matching checksum. The version remains 0.50.
+**Updated download** · If your editor has no **CPU gauge** or **GPU gauge** buttons, [download the refreshed 0.50 package](README.md#downloads) and its matching checksum. Existing layouts remain compatible.
 
+- Preview both gauges in the module list. One click adds or converts a gauge without moving other modules. Undo restores the previous grid size as well.
+- Select and drag with the left mouse button alone. Undo also recognizes a quick Ctrl+Z or Command+Z.
 - Press **E** to [build a custom layout](README.md#build-your-own-layout) with up to 16 modules. New choices include system drive usage, uptime and an analog clock.
 - Move, swap and insert modules with a live preview. Resize individual modules, undo changes and leave cells empty. Four corner buttons arrange modules in a triangle.
 - Place the toolbar on either side, or at the top or bottom of a wide grid. Custom and the editor each remember their own zoom.

@@ -30,7 +30,9 @@ All screenshots use simulated sensor readings. A dash in the widget means the se
 
 Press **E** or click the grid icon to open the editor. Start with a preset or choose 1–16 rows and 1–16 columns. The grid holds up to 16 distinct modules. Try a digital or analog clock alongside the calendar, uptime, system drive usage and live charts.
 
-![Layout editor with a grid preview and module choices](docs/editor.png)
+**CPU gauge** and **GPU gauge** are the two live dials on the left of the module list. Hover over either one to preview temperature and history. Click to add the dial or convert your existing CPU or GPU module. Each gauge uses two vertical cells and counts as one module. The grid grows if necessary and keeps other modules in place. Click **CPU 1×1** or **GPU 1×1** to switch back to a compact chart.
+
+![Layout editor with two live gauge previews and a six-column network layout](docs/editor.png)
 
 1. **Add a module.** Click a cell and choose a module below the grid. A dot marks a module already in use. Click its name to select it in the grid. A module can span one or two cells in each direction and still counts once.
 2. **Move, swap or insert.** Left-click a module in the grid to select it. Hold the left mouse button and drag. You can also start dragging on the first press. Aim at an empty cell to move, the center of another module to swap or a shared edge to insert. Check the preview and release the button to place the module. Press **Esc** or release outside the grid to cancel the move.

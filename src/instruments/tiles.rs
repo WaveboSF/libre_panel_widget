@@ -1,6 +1,6 @@
 //! All tile coordinates are relative to the clipped, zoomed canvas.
 use super::*;
-use crate::frame::{CELL_X, CELL_Y, Module};
+use crate::frame::{CELL_X, CELL_Y, Module, Tile};
 use chrono::Timelike;
 
 fn day_month(now: DateTime<Local>) -> String {
@@ -50,16 +50,17 @@ fn temperature_ink(value: Option<f64>) -> Color {
 impl Canvas<'_> {
     pub(super) fn tile(
         &self,
-        module: Module,
+        tile: Tile,
         panel: &Panel,
         sample: &Sample,
         now: DateTime<Local>,
         w: f32,
         h: f32,
     ) {
+        let module = tile.module;
         let size = vec2(w, h);
         match module {
-            Module::Cpu | Module::Gpu if h > CELL_Y && w < CELL_X => {
+            _ if tile.is_gauge() => {
                 let gauge = Canvas {
                     origin: self.at(0., -62.),
                     p: self.p.clone(),
@@ -89,7 +90,7 @@ impl Canvas<'_> {
     }
 
     // Keep localized dates and large capacities inside their allotted column.
-    fn tile_caption(
+    pub(super) fn tile_caption(
         &self,
         at: (f32, f32),
         width: f32,
