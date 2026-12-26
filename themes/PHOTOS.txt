@@ -1,0 +1,15 @@
+Space photography
+
+Earth (earth) and Milky Way (milky_way)
+NASA, Artemis II crew
+https://images.nasa.gov/details/art002e009288
+https://images.nasa.gov/details/art002e012588
+
+Red Nebula (nebula) and Gold Nebula (gold_nebula)
+NASA/JPL-Caltech/University of Wisconsin
+Spitzer Space Telescope, Celestial Sea of Stars (M17), PIA12071
+https://science.nasa.gov/photojournal/celestial-sea-of-stars/
+
+The photographs were cropped, darkened and partly recolored for 8K_control.
+Both nebula themes use different parts of the same photograph.
+The photographs are outside the MIT license. NASA does not endorse this app.

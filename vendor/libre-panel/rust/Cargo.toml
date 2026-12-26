@@ -1,0 +1,22 @@
+# Upstream workspace restricted to the sensor dependency tree.
+[workspace]
+resolver = "2"
+members = ["py", "rights", "pixels", "decode", "text", "devices", "i18n", "theme", "render", "net", "sensors"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.87"
+license = "GPL-3.0-or-later"
+publish = false
+
+[profile.release]
+opt-level = 3
+debug = false
+codegen-units = 1
+lto = "thin"
+panic = "unwind"
+
+# the comparisons run thousands of cases: the tests' own build optimized too
+[profile.test]
+opt-level = 2

@@ -1,0 +1,4 @@
+# Original version used by rust/py/build.rs.
+[project]
+name = "libre-panel"
+version = "1.0.0"
