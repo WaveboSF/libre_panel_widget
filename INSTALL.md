@@ -31,8 +31,12 @@ The universal packages contain Apple silicon and Intel executables. Extract the 
 
 Run the setup executable under your normal account and open **Libre Panel 1.0 Widget Version** from the Start menu. Remove it in **Settings → Apps → Installed apps**. Alternatively, extract the portable ZIP to a dedicated directory and open `libre-panel-widget.exe`. The binaries do not carry a commercial publisher signature. Keep Windows security checks enabled.
 
+The Windows packages were updated on 26 December 2026 and still report **0.40**. To update an earlier copy, quit the widget, wait for it to close and install the new download. Download the matching checksum again, too.
+
 ## Settings and sensors
 
 The widget saves display settings in `libre-panel-widget/settings.json` in your user configuration folder. On Linux this is normally `~/.config`, on macOS `~/Library/Application Support` and on Windows `%APPDATA%`. Portable builds use the same settings. The widget adds no startup item.
 
-A dash means no valid sample was available. CPU temperature on Windows depends on a compatible existing HWiNFO shared-memory feed. Some sleeping GPUs and virtual machines do not report all readings. No USB setup is needed.
+A dash means no valid sample was available. Some sleeping GPUs and virtual machines do not report all readings. No USB setup is needed.
+
+On Windows, a valid HWiNFO CPU temperature takes priority. Otherwise the widget checks for a read-only temperature sensor exposed by the existing ASUS driver. On the ROG Flow Z13 GZ301VU with ASUS System Control Interface v3, this worked without HWiNFO or administrator rights. Hover over the CPU temperature to identify the ASUS reading. It is the value used for fan control and may differ from the Intel package temperature.

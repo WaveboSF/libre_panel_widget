@@ -46,14 +46,14 @@ The half-circle changes background opacity and the pin keeps the panel above oth
 
 [SHA-256 checksums](https://github.com/WaveboSF/libre_panel_widget/releases/download/v0.40/SHA256SUMS) · [Corresponding source for all six downloads](https://github.com/WaveboSF/libre_panel_widget/releases/download/v0.40/Libre-Panel-1.0-Widget-Version-0.40-source.tar.gz)
 
-This repository contains the Linux Rust edition. The separate source archive includes the exact widget source, platform readers, upstream modules and packaging scripts used for all three platforms. Start with `rust/widget/README.md` in that archive.
+This repository contains the Linux Rust edition. The separate source archive includes the widget source, platform readers, upstream modules and packaging scripts. Start with the archive’s top-level `README.md`. It explains how to build the updated Windows version and recover the exact sources for the unchanged Linux and macOS packages.
 
 ## How readings work
 
 The widget samples locally once a second. It keeps up to 60 readings in memory. It stores your display preferences in your account. No account, external monitoring service or telemetry is required.
 
 - Network speeds use decimal bytes per second across non-loopback interfaces. Bridges and VPN tunnels may count traffic twice.
-- Temperature and GPU support depend on hardware, drivers and permissions. On Windows, an existing HWiNFO shared-memory feed can supply CPU temperature. The widget installs no sensor driver.
+- Temperature and GPU support depend on hardware, drivers and permissions. On Windows, the widget uses a valid HWiNFO CPU reading first. Otherwise it can read the existing ASUS firmware sensor directly. This worked on the ROG Flow Z13 GZ301VU without HWiNFO or administrator rights. The widget installs no sensor driver.
 - On a hybrid Windows laptop with one NVIDIA card, both GPU readings come from the NVIDIA driver when available. Other Windows GPUs use system performance counters and supported sensors.
 
 ## Build from source on Linux
