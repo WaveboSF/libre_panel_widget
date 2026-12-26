@@ -33,7 +33,7 @@ Press **E** or click the grid icon to open the editor. Start with a preset or ch
 ![Layout editor with a grid preview and module choices](docs/editor.png)
 
 1. **Add a module.** Click a cell and choose a module below the grid. A dot marks a module already in use. Click its name to select it in the grid. A module can span one or two cells in each direction and still counts once.
-2. **Move, swap or insert.** Hold the left mouse button on a module, then hold the right button too and drag. Aim at an empty cell to move, the center of another module to swap or a shared edge to insert. Check the preview and release either button to place it. Press **Esc** or release outside the grid to cancel the move.
+2. **Move, swap or insert.** Left-click a module in the grid to select it. Hold the left mouse button and drag. You can also start dragging on the first press. Aim at an empty cell to move, the center of another module to swap or a shared edge to insert. Check the preview and release the button to place the module. Press **Esc** or release outside the grid to cancel the move.
 3. **Choose a toolbar position.** Place it on either side or, for layouts at least four columns wide, along the top or bottom. **Auto** moves it to the left on narrow or tall grids.
 4. **Save your layout.** Press **Enter** to save as **Custom** or **Esc** to discard the draft. Empty cells stay blank after a restart.
 

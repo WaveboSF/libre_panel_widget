@@ -566,10 +566,7 @@ impl Canvas<'_> {
         // Use the coordinates carried by each event. A later pointer move
         // in the same frame must not change the release destination.
         let p = self.ui.input(|i| {
-            use egui::{
-                Event,
-                PointerButton::{Primary, Secondary},
-            };
+            use egui::{Event, PointerButton::Primary};
             if !i.focused || i.key_pressed(egui::Key::Escape) {
                 e.cancel_drag();
                 return None;
@@ -585,29 +582,13 @@ impl Canvas<'_> {
                     } => {
                         e.cancel_drag();
                         if let Some((c, _)) = self.pointer_cell(&e.draft, pos) {
-                            e.selected = Some(e.draft.at(c).map_or(c, |t| t.pos));
-                            e.pressed = Some((c, pos));
-                            e.removed = 0;
+                            e.press_cell(c, pos);
                         }
                     }
-                    Event::PointerButton {
-                        button: Secondary,
-                        pressed: true,
-                        ..
-                    } => {
-                        e.chord = e.pressed.is_some();
-                    }
-                    Event::PointerMoved(pos) if e.chord && e.drag.is_none() => {
-                        if let Some((c, start)) = e.pressed
-                            && pos.distance(start) > 6.
-                            && let Some(t) = e.draft.at(c)
-                        {
-                            e.drag = Some((t, (c.0 - t.pos.0, c.1 - t.pos.1)));
-                        }
-                    }
+                    Event::PointerMoved(pos) => e.move_pointer(pos),
                     Event::PointerButton {
                         pos,
-                        button: Primary | Secondary,
+                        button: Primary,
                         pressed: false,
                         ..
                     } => {
@@ -747,7 +728,7 @@ impl Canvas<'_> {
         now: DateTime<Local>,
         e: &mut Editor,
     ) -> Option<Action> {
-        if e.drag.is_none() {
+        if !self.ui.input(|i| e.handling_pointer(i)) {
             if self
                 .ui
                 .input(|i| i.modifiers.command && i.key_pressed(egui::Key::Z))
@@ -843,8 +824,16 @@ impl Canvas<'_> {
         }
         self.edit_controls(e);
         self.line(&[(18., 552.), (1061., 552.)], 1., RULE);
-        self.text((21.,573.),LEFT,15.5,TEXT,tr("Links auswählen   ·   Beide Tasten halten und ziehen   ·   Zum Platzieren loslassen",
-                                               "Select with left click   ·   Hold both buttons and drag   ·   Release to place"));
+        self.text(
+            (21., 573.),
+            LEFT,
+            15.5,
+            TEXT,
+            tr(
+                "Linksklick zum Auswählen   ·   Links halten und ziehen   ·   Loslassen zum Platzieren",
+                "Click to select   ·   Hold the left button and drag   ·   Release to place",
+            ),
+        );
         self.text((722., 573.), RIGHT, 15., SOFT, tr("Leiste", "Toolbar"));
         for (i, edge) in Edge::ALL.into_iter().enumerate() {
             let allowed = edge == Edge::Auto || edge.vertical() || e.draft.cols >= 4;

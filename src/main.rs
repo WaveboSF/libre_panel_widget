@@ -523,9 +523,19 @@ impl eframe::App for Panel {
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let key = ui.input(|i| {
             if let Some(editor) = &self.editor {
-                if editor.drag.is_some() {
+                if editor.handling_pointer(i) {
                     None
-                } else if i.key_pressed(Key::Escape) {
+                } else if i.events.iter().any(|event| {
+                    matches!(
+                        event,
+                        egui::Event::Key {
+                            key: Key::Escape,
+                            pressed: true,
+                            repeat: false,
+                            ..
+                        }
+                    )
+                }) {
                     Some(Action::Close)
                 } else if i.key_pressed(Key::Enter) {
                     Some(Action::SaveBoard)

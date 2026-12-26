@@ -1,5 +1,6 @@
 //! Cell coordinates stay independent of screen scaling, language and theme.
 use crate::tr;
+use eframe::egui::{InputState, Pos2};
 use serde_json::{Value, json};
 
 pub const MAX_AXIS: u8 = 16;
@@ -517,8 +518,7 @@ pub struct Editor {
     pub draft: Board,
     pub selected: Option<Cell>,
     pub drag: Option<(Tile, Cell)>,
-    pub pressed: Option<(Cell, eframe::egui::Pos2)>,
-    pub chord: bool,
+    pressed: Option<(Cell, Pos2)>,
     pub undo: Vec<Board>,
     pub removed: usize,
 }
@@ -529,7 +529,6 @@ impl Editor {
             draft: board.clone(),
             selected: None,
             pressed: None,
-            chord: false,
             drag: None,
             undo: Vec::new(),
             removed: 0,
@@ -538,8 +537,26 @@ impl Editor {
     pub fn current(&self) -> Option<Tile> {
         self.selected.and_then(|cell| self.draft.at(cell))
     }
+    pub fn press_cell(&mut self, cell: Cell, pos: Pos2) {
+        self.selected = Some(self.draft.at(cell).map_or(cell, |tile| tile.pos));
+        self.pressed = Some((cell, pos));
+        self.removed = 0;
+    }
+    pub fn move_pointer(&mut self, pos: Pos2) {
+        // A click selects immediately. Allow small movements before lifting the tile.
+        if self.drag.is_none()
+            && let Some((cell, origin)) = self.pressed
+            && pos.distance(origin) > 6.
+            && let Some(tile) = self.draft.at(cell)
+        {
+            self.drag = Some((tile, (cell.0 - tile.pos.0, cell.1 - tile.pos.1)));
+        }
+    }
+    pub fn handling_pointer(&self, input: &InputState) -> bool {
+        // Keyboard shortcuts run before the grid processes this frame's press.
+        self.pressed.is_some() || input.pointer.primary_pressed()
+    }
     pub fn cancel_drag(&mut self) {
-        self.chord = false;
         self.pressed = None;
         self.drag = None;
     }
@@ -603,6 +620,37 @@ impl Editor {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn click_then_drag_keeps_the_grabbed_cell_and_draft() {
+        let board = Board::preset(0);
+        let mut editor = Editor::new(&board);
+        let origin = Pos2::new(340., 300.);
+        editor.press_cell((1, 1), origin);
+        editor.move_pointer(Pos2::new(346., 300.));
+        assert_eq!(editor.selected, Some((1, 0)));
+        assert!(editor.drag.is_none());
+        editor.cancel_drag();
+        assert_eq!(editor.current().unwrap().module, Module::Gpu);
+
+        editor.press_cell((1, 1), origin);
+        editor.move_pointer(Pos2::new(347., 300.));
+        assert_eq!(editor.drag, Some((board.at((1, 1)).unwrap(), (0, 1))));
+        editor.cancel_drag();
+        editor.move_pointer(Pos2::new(530., 120.));
+        assert!(editor.drag.is_none());
+        assert_eq!(editor.draft, board);
+        assert!(editor.undo.is_empty());
+    }
+
+    #[test]
+    fn dragging_from_a_blank_cell_cannot_pick_up_a_neighbor() {
+        let mut editor = Editor::new(&Board::preset(1).resized(5, 1));
+        editor.press_cell((4, 0), Pos2::new(950., 200.));
+        editor.move_pointer(Pos2::new(120., 200.));
+        assert_eq!(editor.selected, Some((4, 0)));
+        assert!(editor.drag.is_none());
+    }
+
     #[test]
     fn presets_and_every_grid_size_round_trip() {
         for n in 0..4 {
