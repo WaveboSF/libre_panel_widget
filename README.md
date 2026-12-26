@@ -69,7 +69,7 @@ For one JSON reading, run `target/release/libre-panel-widget --sample`. There is
 
 ## Contributors
 
-[**S.F. WaveboSF**](https://github.com/WaveboSF) designs and maintains the desktop widget, tests it on real machines and decides what ships. [**OpenAI Codex**](https://github.com/codex) helps with Rust development, debugging, tests and documentation.
+[**S.F. WaveboSF**](https://github.com/WaveboSF) designs and maintains the desktop widget, tests it on real machines and decides what ships. [**OpenAI Codex**](https://github.com/codex) helps with Rust development, debugging, tests and documentation. [**Claude**](https://claude.ai/) helps design how modules move in the layout editor and suggests test cases.
 
 Our toucan has been running benchmarks.
 
